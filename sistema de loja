@@ -1,0 +1,129 @@
+import sqlite3
+from datetime import datetime
+
+# --- Conexão com o banco de dados ---
+conexao = sqlite3.connect("loja.db")
+cursor = conexao.cursor()
+
+# --- Criação das tabelas, se ainda não existirem ---
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS produtos(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT,
+    descricao TEXT,
+    quantidade INTEGER,
+    preco REAL
+)
+""")
+
+cursor.execute("""
+CREATE TABLE IF NOT EXISTS vendas(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    produto_id INTEGER,
+    quantidade INTEGER,
+    data TEXT
+)
+""")
+
+conexao.commit()
+
+# --- Classe responsável pelos produtos ---
+class Produtos:
+    def __init__(self, nome, descricao, quantidade, preco):
+        self.nome = nome
+        self.descricao = descricao
+        self.quantidade = quantidade
+        self.preco = preco
+
+    # Salva um novo produto no banco de dados
+    def salvar(self):
+        cursor.execute(
+            "INSERT INTO produtos (nome, descricao, quantidade, preco) VALUES (?, ?, ?, ?)",
+            (self.nome, self.descricao, self.quantidade, self.preco)
+        )
+        conexao.commit()
+        print("Produto cadastrado com sucesso!\n")
+
+
+# --- Função para listar todos os produtos cadastrados ---
+def lista_produtos():
+    cursor.execute("SELECT * FROM produtos")
+    produtos = cursor.fetchall()
+    if not produtos:
+        print(" Nenhum produto cadastrado!\n")
+        return
+    print("\n Produtos cadastrados:")
+    for p in produtos:
+        print(f"ID: {p[0]} | Nome: {p[1]} | Descrição: {p[2]} | Quantidade: {p[3]} | Preço: R${p[4]:.2f}")
+    print()
+
+
+# --- Atualiza a quantidade de um produto existente ---
+def atualizar_produtos():
+    lista_produtos()
+    id_produto = int(input("Digite o ID do produto que deseja atualizar: "))
+    nova_quantidade = int(input("Digite a nova quantidade: "))
+
+    cursor.execute("UPDATE produtos SET quantidade = ? WHERE id = ?", (nova_quantidade, id_produto))
+    conexao.commit()
+    print(" Quantidade atualizada com sucesso!\n")
+
+
+# --- Remove um produto do banco de dados ---
+def remover_produtos():
+    lista_produtos()
+    id_produto = int(input("Digite o ID do produto que deseja remover: "))
+
+    cursor.execute("DELETE FROM produtos WHERE id = ?", (id_produto,))
+    conexao.commit()
+    print(" Produto removido com sucesso!\n")
+
+
+# --- Classe responsável pelo registro das vendas ---
+class Venda:
+    def __init__(self, produto_id, quantidade):
+        self.produto_id = produto_id
+        self.quantidade = quantidade
+        self.data = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    # Registra a venda e atualiza o estoque
+    def registrar(self):
+        cursor.execute(
+            "INSERT INTO vendas (produto_id, quantidade, data) VALUES (?, ?, ?)",
+            (self.produto_id, self.quantidade, self.data)
+        )
+        cursor.execute(
+            "UPDATE produtos SET quantidade = quantidade - ? WHERE id = ?",
+            (self.quantidade, self.produto_id)
+        )
+        conexao.commit()
+        print(" Venda registrada com sucesso!\n")
+
+
+# --- Função auxiliar para criar uma venda ---
+def registra_venda():
+    lista_produtos()
+    id_produto = int(input("Digite o ID do produto vendido: "))
+    quantidade = int(input("Quantidade vendida: "))
+
+    venda = Venda(id_produto, quantidade)
+    venda.registrar()
+
+
+# --- Menu principal do sistema ---
+while True:
+    print("""
+=====  SISTEMA DE LOJA =====
+1 - Cadastrar produto
+2 - Listar produtos
+3 - Atualizar quantidade
+4 - Remover produto
+5 - Registrar venda
+0 - Sair
+""")
+
+    opcao = input("Escolha uma opção: ")
+
+    if opcao == "1":
+        nome = input("Nome do produto: ")
+
